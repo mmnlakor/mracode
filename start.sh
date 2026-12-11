@@ -18,6 +18,23 @@ notify() {
 
 notify "Step 1/5: container started"
 
+# Remove spaces, line breaks and surrounding quotes accidentally pasted into the broker variables.
+clean() {
+    local v="${1//$'\r'/}"
+    v="${v//$'\n'/}"
+    v="${v#"${v%%[![:space:]]*}"}"
+    v="${v%"${v##*[![:space:]]}"}"
+    if [[ ${#v} -ge 2 && ( $v == \"*\" || $v == \'*\' ) ]]; then v="${v:1:${#v}-2}"; fi
+    printf '%s' "$v"
+}
+for name in MT5_LOGIN MT5_PASSWORD MT5_SERVER MT5_SERVER_ADDRESS MT5_SERVER_PORT; do
+    old="${!name:-}"
+    [ -n "$old" ] || continue
+    new="$(clean "$old")"
+    if [ "$old" != "$new" ]; then log "$name had extra spaces or quotes; removed them"; fi
+    export "$name=$new"
+done
+
 : "${MT5_LOGIN:?Set MT5_LOGIN in Railway variables}"
 : "${MT5_PASSWORD:?Set MT5_PASSWORD in Railway variables}"
 export MT5_SERVER="${MT5_SERVER:-Headway-Demo}"
@@ -145,6 +162,7 @@ else
     START_SERVER="$MT5_SERVER"
 fi
 log "Terminal start-up server: $START_SERVER"
+log "Login $MT5_LOGIN, password length ${#MT5_PASSWORD} characters"
 
 # Terminal start-up file: log in and allow algorithmic trading.
 umask 077
